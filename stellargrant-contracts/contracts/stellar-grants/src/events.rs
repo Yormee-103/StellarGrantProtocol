@@ -1,4 +1,4 @@
-use crate::types::MilestoneState;
+use crate::types::{MilestoneState, TimelockAction};
 use soroban_sdk::{contractevent, Address, Env, String};
 
 #[contractevent]
@@ -231,6 +231,27 @@ pub struct FeeCollected {
     pub fee_amount: i128,
     pub token: Address,
     pub treasury: Address,
+    pub timestamp: u64,
+}
+
+// ── Issue #518: Time-lock events ─────────────────────────────────────────────
+
+#[contractevent]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TimelockProposed {
+    pub proposal_id: u32,
+    pub action: TimelockAction,
+    pub proposed_by: Address,
+    pub executable_after: u64,
+    pub timestamp: u64,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TimelockExecuted {
+    pub proposal_id: u32,
+    pub action: TimelockAction,
+    pub executed_by: Address,
     pub timestamp: u64,
 }
 
@@ -576,6 +597,40 @@ impl Events {
             fee_amount,
             token,
             treasury,
+            timestamp: env.ledger().timestamp(),
+        };
+        event.publish(env);
+    }
+
+    // ── Issue #518: Time-lock emit methods ────────────────────────────────────
+
+    pub fn emit_timelock_proposed(
+        env: &Env,
+        proposal_id: u32,
+        action: TimelockAction,
+        proposed_by: Address,
+        executable_after: u64,
+    ) {
+        let event = TimelockProposed {
+            proposal_id,
+            action,
+            proposed_by,
+            executable_after,
+            timestamp: env.ledger().timestamp(),
+        };
+        event.publish(env);
+    }
+
+    pub fn emit_timelock_executed(
+        env: &Env,
+        proposal_id: u32,
+        action: TimelockAction,
+        executed_by: Address,
+    ) {
+        let event = TimelockExecuted {
+            proposal_id,
+            action,
+            executed_by,
             timestamp: env.ledger().timestamp(),
         };
         event.publish(env);

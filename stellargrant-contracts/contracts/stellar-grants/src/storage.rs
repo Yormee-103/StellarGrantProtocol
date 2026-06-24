@@ -1,8 +1,8 @@
 use crate::types::{
     AuditEntry, ContractError, ContractVersion, ContributorProfile, Dispute, EscrowState, Grant,
     HookEvent, HookRegistration, InsuranceClaim, InsurancePolicy, MigrationRecord, Milestone,
-    PauseRecord, PaymentStream, ProtocolConfig, QuadraticVoteRecord, RegistryEntry, VoiceCredits,
-    VotingMechanism,
+    PauseRecord, PaymentStream, ProtocolConfig, QuadraticVoteRecord, RegistryEntry,
+    TimelockProposal, VoiceCredits, VotingMechanism,
 };
 use soroban_sdk::{contracttype, Address, Env, Vec};
 
@@ -56,6 +56,10 @@ pub enum DataKey {
     ProtocolConfig,
     // Issue #517: cumulative fees per token
     FeesCollected(Address),
+    // Issue #518: time-locked proposals
+    TimelockProposal(u32),
+    TimelockProposalCounter,
+    TimelockProposalConfig(u32),
 }
 
 const PERSISTENT_TTL_THRESHOLD: u32 = 100_000;
@@ -573,6 +577,54 @@ impl Storage {
         env.storage()
             .persistent()
             .set(&key, &current.saturating_add(amount));
+        Self::bump_persistent_ttl(env, &key);
+    }
+
+    // ── Issue #518: Time-locked proposals ─────────────────────────────────────
+
+    pub fn next_timelock_proposal_id(env: &Env) -> u32 {
+        let mut id: u32 = env
+            .storage()
+            .persistent()
+            .get(&DataKey::TimelockProposalCounter)
+            .unwrap_or(0);
+        id += 1;
+        env.storage()
+            .persistent()
+            .set(&DataKey::TimelockProposalCounter, &id);
+        id
+    }
+
+    pub fn get_proposal(env: &Env, proposal_id: u32) -> Option<TimelockProposal> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::TimelockProposal(proposal_id))
+    }
+
+    pub fn set_proposal(env: &Env, proposal_id: u32, proposal: &TimelockProposal) {
+        let key = DataKey::TimelockProposal(proposal_id);
+        env.storage().persistent().set(&key, proposal);
+        Self::bump_persistent_ttl(env, &key);
+    }
+
+    pub fn delete_proposal(env: &Env, proposal_id: u32) {
+        env.storage()
+            .persistent()
+            .remove(&DataKey::TimelockProposal(proposal_id));
+        env.storage()
+            .persistent()
+            .remove(&DataKey::TimelockProposalConfig(proposal_id));
+    }
+
+    pub fn get_timelock_proposal_config(env: &Env, proposal_id: u32) -> Option<ProtocolConfig> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::TimelockProposalConfig(proposal_id))
+    }
+
+    pub fn set_timelock_proposal_config(env: &Env, proposal_id: u32, config: &ProtocolConfig) {
+        let key = DataKey::TimelockProposalConfig(proposal_id);
+        env.storage().persistent().set(&key, config);
         Self::bump_persistent_ttl(env, &key);
     }
 

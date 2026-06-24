@@ -399,3 +399,27 @@ pub struct FeeRecord {
     pub token: Address,
     pub collected_at: u64,
 }
+
+// ── Issue #518: Time-Locked Operations ───────────────────────────────────────
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TimelockAction {
+    UpdateAdmin(Address),
+    UpdateConfig,
+    PauseContract,
+    UnpauseContract,
+    UpdateTreasury(Address),
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TimelockProposal {
+    pub id: u32,
+    pub action: TimelockAction,
+    pub proposed_by: Address,
+    pub proposed_at: u64,
+    pub executable_after: u64,
+    pub executed: bool,
+    pub cancelled: bool,
+}

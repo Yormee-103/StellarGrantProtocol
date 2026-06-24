@@ -18,6 +18,7 @@ mod registry;
 mod reputation;
 mod storage;
 mod streaming;
+mod timelock;
 mod types;
 
 pub use errors::ContractError;
@@ -28,7 +29,8 @@ pub use types::{
     EscrowMode, EscrowState, FeeRecord, Grant, GrantFund, GrantStatus, HookCallResult, HookEvent,
     HookRegistration, InsuranceClaim, InsurancePolicy, MigrationRecord, Milestone, MilestoneState,
     MilestoneSubmission, PauseRecord, PaymentStream, ProtocolConfig, QuadraticVoteRecord,
-    RegistryEntry, RegistryEntryType, ReputationTier, VoiceCredits, VotingMechanism,
+    RegistryEntry, RegistryEntryType, ReputationTier, TimelockAction, TimelockProposal,
+    VoiceCredits, VotingMechanism,
 };
 
 use soroban_sdk::{contract, contractimpl, token, Address, Bytes, Env, String, Vec};
@@ -1397,6 +1399,36 @@ impl StellarGrantsContract {
 
     pub fn get_fees_collected(env: Env, token: Address) -> i128 {
         fees::total_fees_collected(&env, &token)
+    }
+
+    // ── Issue #518: Time-Locked Operations ───────────────────────────────────
+
+    /// Propose a sensitive action for delayed execution. Admin only.
+    pub fn propose_action(
+        env: Env,
+        admin: Address,
+        action: TimelockAction,
+        delay_ledgers: u32,
+    ) -> Result<u32, ContractError> {
+        timelock::propose(&env, &admin, action, delay_ledgers)
+    }
+
+    /// Execute a proposal after its delay window has elapsed. Callable by anyone.
+    pub fn execute_action(
+        env: Env,
+        caller: Address,
+        proposal_id: u32,
+    ) -> Result<TimelockAction, ContractError> {
+        timelock::execute(&env, &caller, proposal_id)
+    }
+
+    /// Cancel a pending proposal before execution. Admin only.
+    pub fn cancel_action(
+        env: Env,
+        admin: Address,
+        proposal_id: u32,
+    ) -> Result<(), ContractError> {
+        timelock::cancel(&env, &admin, proposal_id)
     }
 
     // ── Private Helpers ───────────────────────────────────────────────────────
