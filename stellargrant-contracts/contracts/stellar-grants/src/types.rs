@@ -329,7 +329,6 @@ pub struct HookCallResult {
 /// Opaque byte payload passed to hook callbacks.
 pub type HookPayload = Bytes;
 
-
 // ── Issue #514: Dispute Resolution Module ────────────────────────────────────
 
 #[contracttype]

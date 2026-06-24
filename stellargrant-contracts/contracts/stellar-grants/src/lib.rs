@@ -19,6 +19,7 @@ mod reputation;
 mod storage;
 mod streaming;
 mod types;
+mod validation;
 
 pub use errors::ContractError;
 pub use events::Events;
@@ -77,15 +78,16 @@ impl StellarGrantsContract {
         emergency::require_not_paused(&env)?;
         owner.require_auth();
 
-        if total_amount <= 0 || milestone_amount <= 0 {
-            return Err(ContractError::ZeroAmount);
-        }
+        validation::require_positive_amount(total_amount)?;
+        validation::require_positive_amount(milestone_amount)?;
 
         let protocol_cfg = config::get_config(&env);
 
         if num_milestones == 0 || num_milestones > protocol_cfg.max_milestones_per_grant {
             return Err(ContractError::InvalidInput);
         }
+
+        validation::require_valid_reviewers(&env, &reviewers)?;
 
         if reviewers.len() > protocol_cfg.max_reviewers {
             return Err(ContractError::ReviewerLimitExceeded);
@@ -205,9 +207,7 @@ impl StellarGrantsContract {
     ) -> Result<(), ContractError> {
         contributor.require_auth();
 
-        if name.is_empty() || name.len() > constants::MAX_TITLE_LEN {
-            return Err(ContractError::InvalidInput);
-        }
+        validation::require_non_empty_string(&name, constants::MAX_TITLE_LEN)?;
         if bio.len() > constants::MAX_BIO_LEN {
             return Err(ContractError::InvalidInput);
         }
@@ -266,9 +266,7 @@ impl StellarGrantsContract {
                 return Err(ContractError::Unauthorized);
             }
 
-            if grant.status != GrantStatus::Active {
-                return Err(ContractError::InvalidState);
-            }
+            validation::require_grant_active(&grant)?;
 
             if grant.milestones_paid_out >= grant.total_milestones {
                 return Err(ContractError::InvalidState);
@@ -348,9 +346,7 @@ impl StellarGrantsContract {
         reentrancy::with_non_reentrant(&env, || {
             let grant = Storage::get_grant(&env, grant_id).ok_or(ContractError::GrantNotFound)?;
 
-            if grant.status != GrantStatus::Active {
-                return Err(ContractError::InvalidState);
-            }
+            validation::require_grant_active(&grant)?;
 
             let mut escrow_state = Storage::get_escrow_state(&env, grant_id);
             if escrow_state.lifecycle == EscrowLifecycleState::Released {
@@ -376,9 +372,7 @@ impl StellarGrantsContract {
         signer.require_auth();
         reentrancy::with_non_reentrant(&env, || {
             let grant = Storage::get_grant(&env, grant_id).ok_or(ContractError::GrantNotFound)?;
-            if grant.status != GrantStatus::Active {
-                return Err(ContractError::InvalidState);
-            }
+            validation::require_grant_active(&grant)?;
 
             let mut escrow_state = Storage::get_escrow_state(&env, grant_id);
             if escrow_state.mode != EscrowMode::HighSecurity {
@@ -438,9 +432,7 @@ impl StellarGrantsContract {
 
     fn finalize_grant_release(env: &Env, grant_id: u64) -> Result<(), ContractError> {
         let mut grant = Storage::get_grant(env, grant_id).ok_or(ContractError::GrantNotFound)?;
-        if grant.status != GrantStatus::Active {
-            return Err(ContractError::InvalidState);
-        }
+        validation::require_grant_active(&grant)?;
 
         let total_paid =
             Self::compute_total_paid_if_quorum_ready(env, grant_id, grant.total_milestones)?;
@@ -652,13 +644,8 @@ impl StellarGrantsContract {
 
         let grant = Storage::get_grant(&env, grant_id).ok_or(ContractError::GrantNotFound)?;
 
-        if grant.status != GrantStatus::Active {
-            return Err(ContractError::InvalidState);
-        }
-
-        if grant.owner != recipient {
-            return Err(ContractError::Unauthorized);
-        }
+        validation::require_grant_active(&grant)?;
+        validation::require_is_owner(&recipient, &grant)?;
 
         apply_milestone_submission(
             &env,
@@ -691,13 +678,8 @@ impl StellarGrantsContract {
 
         let grant = Storage::get_grant(&env, grant_id).ok_or(ContractError::GrantNotFound)?;
 
-        if grant.status != GrantStatus::Active {
-            return Err(ContractError::InvalidState);
-        }
-
-        if grant.owner != recipient {
-            return Err(ContractError::Unauthorized);
-        }
+        validation::require_grant_active(&grant)?;
+        validation::require_is_owner(&recipient, &grant)?;
 
         for sub in submissions.iter() {
             apply_milestone_submission(
@@ -724,16 +706,12 @@ impl StellarGrantsContract {
         emergency::require_not_paused(&env)?;
         funder.require_auth();
         reentrancy::with_non_reentrant(&env, || {
-            if amount <= 0 {
-                return Err(ContractError::ZeroAmount);
-            }
+            validation::require_positive_amount(amount)?;
 
             let mut grant =
                 Storage::get_grant(&env, grant_id).ok_or(ContractError::GrantNotFound)?;
 
-            if grant.status != GrantStatus::Active {
-                return Err(ContractError::InvalidState);
-            }
+            validation::require_grant_active(&grant)?;
 
             let token_client = token::Client::new(&env, &grant.token);
             let contract_address = env.current_contract_address();
@@ -908,9 +886,7 @@ impl StellarGrantsContract {
         reviewer.require_auth();
 
         let grant = Storage::get_grant(&env, grant_id).ok_or(ContractError::GrantNotFound)?;
-        if grant.status != GrantStatus::Active {
-            return Err(ContractError::InvalidState);
-        }
+        validation::require_grant_active(&grant)?;
 
         let min_stake = Storage::get_min_reviewer_stake(&env);
         if amount < min_stake {
@@ -1030,16 +1006,12 @@ impl StellarGrantsContract {
 
         for item in grants.iter() {
             let (grant_id, amount) = item;
-            if amount <= 0 {
-                return Err(ContractError::ZeroAmount);
-            }
+            validation::require_positive_amount(amount)?;
 
             let mut grant =
                 Storage::get_grant(&env, grant_id).ok_or(ContractError::GrantNotFound)?;
 
-            if grant.status != GrantStatus::Active {
-                return Err(ContractError::InvalidState);
-            }
+            validation::require_grant_active(&grant)?;
 
             let contract_addr = env.current_contract_address();
             let client = token::Client::new(&env, &grant.token);
@@ -1165,9 +1137,7 @@ impl StellarGrantsContract {
     ) -> Result<QuadraticVoteRecord, ContractError> {
         emergency::require_not_paused(&env)?;
         let grant = Storage::get_grant(&env, grant_id).ok_or(ContractError::GrantNotFound)?;
-        if !grant.reviewers.contains(voter.clone()) {
-            return Err(ContractError::Unauthorized);
-        }
+        validation::require_is_reviewer(&voter, &grant)?;
         quadratic::cast_qv_vote(&env, &voter, grant_id, milestone_idx, votes, in_favor)
     }
 
@@ -1182,11 +1152,7 @@ impl StellarGrantsContract {
     }
 
     /// Return all QV vote records for a milestone.
-    pub fn get_qv_votes(
-        env: Env,
-        grant_id: u64,
-        milestone_idx: u32,
-    ) -> Vec<QuadraticVoteRecord> {
+    pub fn get_qv_votes(env: Env, grant_id: u64, milestone_idx: u32) -> Vec<QuadraticVoteRecord> {
         quadratic::get_qv_votes(&env, grant_id, milestone_idx)
     }
 
@@ -1370,11 +1336,7 @@ impl StellarGrantsContract {
         dispute::cancel_dispute(&env, &mut d, &caller)
     }
 
-    pub fn get_dispute_record(
-        env: Env,
-        grant_id: u64,
-        milestone_idx: u32,
-    ) -> Option<Dispute> {
+    pub fn get_dispute_record(env: Env, grant_id: u64, milestone_idx: u32) -> Option<Dispute> {
         Storage::get_dispute(&env, grant_id, milestone_idx)
     }
 
@@ -1435,9 +1397,7 @@ fn apply_milestone_submission(
     proof_url: String,
     actor: &Address,
 ) -> Result<(), ContractError> {
-    if milestone_idx >= grant.total_milestones {
-        return Err(ContractError::MilestoneIndexOutOfBounds);
-    }
+    validation::require_milestone_in_bounds(milestone_idx, grant.total_milestones)?;
 
     if let Some(existing) = Storage::get_milestone(env, grant_id, milestone_idx) {
         if existing.state == MilestoneState::Submitted || existing.state == MilestoneState::Approved

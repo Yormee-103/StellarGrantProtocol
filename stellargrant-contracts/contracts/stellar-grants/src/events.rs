@@ -462,12 +462,7 @@ impl Events {
 
     // ── Issue #514: Dispute emit methods ──────────────────────────────────────
 
-    pub fn emit_dispute_raised(
-        env: &Env,
-        grant_id: u64,
-        milestone_idx: u32,
-        raised_by: Address,
-    ) {
+    pub fn emit_dispute_raised(env: &Env, grant_id: u64, milestone_idx: u32, raised_by: Address) {
         let event = DisputeRaised {
             grant_id,
             milestone_idx,
@@ -477,12 +472,7 @@ impl Events {
         event.publish(env);
     }
 
-    pub fn emit_arbiter_assigned(
-        env: &Env,
-        grant_id: u64,
-        milestone_idx: u32,
-        arbiter: Address,
-    ) {
+    pub fn emit_arbiter_assigned(env: &Env, grant_id: u64, milestone_idx: u32, arbiter: Address) {
         let event = ArbiterAssigned {
             grant_id,
             milestone_idx,

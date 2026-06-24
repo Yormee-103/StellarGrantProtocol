@@ -45,9 +45,7 @@ pub fn deduct_and_transfer(
         treasury.clone(),
     );
 
-    gross
-        .checked_sub(fee)
-        .ok_or(ContractError::InvalidInput)
+    gross.checked_sub(fee).ok_or(ContractError::InvalidInput)
 }
 
 pub fn total_fees_collected(env: &Env, token: &Address) -> i128 {

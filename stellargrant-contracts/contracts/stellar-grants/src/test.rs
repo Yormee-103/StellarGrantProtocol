@@ -386,6 +386,9 @@ mod tests {
         let token_contract = env.register_stellar_asset_contract_v2(admin.clone());
         let token_id = token_contract.address();
         let owner = Address::generate(&env);
+        let reviewer = Address::generate(&env);
+        let mut reviewers = Vec::new(&env);
+        reviewers.push_back(reviewer);
 
         let grant_id = client.grant_create(
             &owner,
@@ -395,7 +398,7 @@ mod tests {
             &1000,
             &100,
             &10,
-            &Vec::new(&env),
+            &reviewers,
         );
 
         let log = client.get_audit_log(&grant_id);

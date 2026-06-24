@@ -326,9 +326,7 @@ impl Storage {
     }
 
     pub fn set_is_paused(env: &Env, paused: bool) {
-        env.storage()
-            .persistent()
-            .set(&DataKey::IsPaused, &paused);
+        env.storage().persistent().set(&DataKey::IsPaused, &paused);
     }
 
     pub fn get_pause_history(env: &Env) -> Vec<PauseRecord> {
@@ -369,16 +367,12 @@ impl Storage {
             .get(&DataKey::StreamCounter)
             .unwrap_or(0);
         id += 1;
-        env.storage()
-            .persistent()
-            .set(&DataKey::StreamCounter, &id);
+        env.storage().persistent().set(&DataKey::StreamCounter, &id);
         id
     }
 
     pub fn get_stream(env: &Env, stream_id: u32) -> Option<PaymentStream> {
-        env.storage()
-            .persistent()
-            .get(&DataKey::Stream(stream_id))
+        env.storage().persistent().get(&DataKey::Stream(stream_id))
     }
 
     pub fn set_stream(env: &Env, stream: &PaymentStream) {
