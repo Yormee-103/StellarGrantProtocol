@@ -234,6 +234,26 @@ pub struct FeeCollected {
     pub timestamp: u64,
 }
 
+// ── Issue #522: Vesting events ───────────────────────────────────────────────
+
+#[contractevent]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VestingClaimed {
+    pub grant_id: u64,
+    pub beneficiary: Address,
+    pub amount: i128,
+    pub timestamp: u64,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VestingRevoked {
+    pub grant_id: u64,
+    pub owner: Address,
+    pub unvested_amount: i128,
+    pub timestamp: u64,
+}
+
 pub struct Events;
 
 impl Events {
@@ -576,6 +596,28 @@ impl Events {
             fee_amount,
             token,
             treasury,
+            timestamp: env.ledger().timestamp(),
+        };
+        event.publish(env);
+    }
+
+    // ── Issue #522: Vesting emit methods ──────────────────────────────────────
+
+    pub fn emit_vesting_claimed(env: &Env, grant_id: u64, beneficiary: Address, amount: i128) {
+        let event = VestingClaimed {
+            grant_id,
+            beneficiary,
+            amount,
+            timestamp: env.ledger().timestamp(),
+        };
+        event.publish(env);
+    }
+
+    pub fn emit_vesting_revoked(env: &Env, grant_id: u64, owner: Address, unvested_amount: i128) {
+        let event = VestingRevoked {
+            grant_id,
+            owner,
+            unvested_amount,
             timestamp: env.ledger().timestamp(),
         };
         event.publish(env);

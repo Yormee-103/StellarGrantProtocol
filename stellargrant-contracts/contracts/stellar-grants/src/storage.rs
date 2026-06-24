@@ -1,8 +1,8 @@
 use crate::types::{
     AuditEntry, ContractError, ContractVersion, ContributorProfile, Dispute, EscrowState, Grant,
     HookEvent, HookRegistration, InsuranceClaim, InsurancePolicy, MigrationRecord, Milestone,
-    PauseRecord, PaymentStream, ProtocolConfig, QuadraticVoteRecord, RegistryEntry, VoiceCredits,
-    VotingMechanism,
+    PauseRecord, PaymentStream, ProtocolConfig, QuadraticVoteRecord, RegistryEntry, VestingSchedule,
+    VoiceCredits, VotingMechanism,
 };
 use soroban_sdk::{contracttype, Address, Env, Vec};
 
@@ -56,6 +56,8 @@ pub enum DataKey {
     ProtocolConfig,
     // Issue #517: cumulative fees per token
     FeesCollected(Address),
+    // Issue #522: token vesting schedules
+    VestingSchedule(u64),
 }
 
 const PERSISTENT_TTL_THRESHOLD: u32 = 100_000;
@@ -573,6 +575,23 @@ impl Storage {
         env.storage()
             .persistent()
             .set(&key, &current.saturating_add(amount));
+        Self::bump_persistent_ttl(env, &key);
+    }
+
+    // ── Issue #522: Token vesting schedules ───────────────────────────────────
+
+    pub fn get_vesting_schedule(env: &Env, grant_id: u64) -> Option<VestingSchedule> {
+        let key = DataKey::VestingSchedule(grant_id);
+        let schedule = env.storage().persistent().get(&key);
+        if schedule.is_some() {
+            Self::bump_persistent_ttl(env, &key);
+        }
+        schedule
+    }
+
+    pub fn set_vesting_schedule(env: &Env, grant_id: u64, schedule: &VestingSchedule) {
+        let key = DataKey::VestingSchedule(grant_id);
+        env.storage().persistent().set(&key, schedule);
         Self::bump_persistent_ttl(env, &key);
     }
 

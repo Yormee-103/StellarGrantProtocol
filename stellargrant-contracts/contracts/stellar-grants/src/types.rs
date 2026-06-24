@@ -399,3 +399,34 @@ pub struct FeeRecord {
     pub token: Address,
     pub collected_at: u64,
 }
+
+// ── Issue #522: Token Vesting Schedules ──────────────────────────────────────
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VestingCliff {
+    pub unlock_timestamp: u64,
+    pub unlock_pct_bps: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VestingSchedule {
+    pub grant_id: u64,
+    pub beneficiary: Address,
+    pub total_amount: i128,
+    pub token: Address,
+    pub cliffs: Vec<VestingCliff>,
+    pub claimed_amount: i128,
+    pub created_at: u64,
+    pub is_revocable: bool,
+    pub revoked: bool,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VestingRelease {
+    pub amount: i128,
+    pub released_at: u64,
+    pub cliff_index: u32,
+}

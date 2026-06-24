@@ -19,6 +19,7 @@ mod reputation;
 mod storage;
 mod streaming;
 mod types;
+mod vesting;
 
 pub use errors::ContractError;
 pub use events::Events;
@@ -28,7 +29,8 @@ pub use types::{
     EscrowMode, EscrowState, FeeRecord, Grant, GrantFund, GrantStatus, HookCallResult, HookEvent,
     HookRegistration, InsuranceClaim, InsurancePolicy, MigrationRecord, Milestone, MilestoneState,
     MilestoneSubmission, PauseRecord, PaymentStream, ProtocolConfig, QuadraticVoteRecord,
-    RegistryEntry, RegistryEntryType, ReputationTier, VoiceCredits, VotingMechanism,
+    RegistryEntry, RegistryEntryType, ReputationTier, VestingCliff, VestingRelease, VestingSchedule,
+    VoiceCredits, VotingMechanism,
 };
 
 use soroban_sdk::{contract, contractimpl, token, Address, Bytes, Env, String, Vec};
@@ -1397,6 +1399,27 @@ impl StellarGrantsContract {
 
     pub fn get_fees_collected(env: Env, token: Address) -> i128 {
         fees::total_fees_collected(&env, &token)
+    }
+
+    // ── Issue #522: Token Vesting Schedules ────────────────────────────────────
+
+    /// Attach a vesting schedule to a grant. Grant owner only.
+    pub fn attach_vesting(
+        env: Env,
+        owner: Address,
+        schedule: VestingSchedule,
+    ) -> Result<(), ContractError> {
+        vesting::attach_vesting(&env, &owner, schedule)
+    }
+
+    /// Claim all vested-but-unclaimed tokens for the beneficiary.
+    pub fn claim_vested(env: Env, beneficiary: Address, grant_id: u64) -> Result<i128, ContractError> {
+        vesting::claim_vested(&env, &beneficiary, grant_id)
+    }
+
+    /// Return the vesting schedule for a grant.
+    pub fn get_vesting_schedule(env: Env, grant_id: u64) -> Result<VestingSchedule, ContractError> {
+        vesting::get_schedule(&env, grant_id)
     }
 
     // ── Private Helpers ───────────────────────────────────────────────────────
